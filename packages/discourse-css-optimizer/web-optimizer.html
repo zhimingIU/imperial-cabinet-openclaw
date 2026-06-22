@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Discourse CSS Optimizer - Web版</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, 'Segoe UI', sans-serif; background: #f5f7fa; color: #333; }
+.header { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); color: #fff; padding: 24px; text-align: center; }
+.header h1 { font-size: 24px; margin-bottom: 8px; }
+.header p { opacity: 0.8; font-size: 14px; }
+.container { max-width: 1200px; margin: 0 auto; padding: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 768px) { .container { grid-template-columns: 1fr; } }
+.card { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+.card h2 { font-size: 16px; margin-bottom: 12px; color: #1a1a2e; border-bottom: 2px solid #e8edf3; padding-bottom: 8px; }
+textarea { width: 100%; height: 300px; border: 1px solid #dde3ed; border-radius: 8px; padding: 12px; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 13px; resize: vertical; }
+textarea:focus { outline: none; border-color: #4a6cf7; }
+.btn-row { display: flex; gap: 10px; margin: 12px 0; flex-wrap: wrap; }
+.btn { padding: 10px 24px; border: none; border-radius: 8px; font-size: 14px; cursor: pointer; transition: 0.2s; }
+.btn-primary { background: #4a6cf7; color: #fff; }
+.btn-primary:hover { background: #3b5de7; }
+.btn-secondary { background: #e8edf3; color: #333; }
+.btn-secondary:hover { background: #dde3ed; }
+.btn-success { background: #22c55e; color: #fff; }
+.btn-success:hover { background: #16a34a; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
+.stat { background: #f8fafc; border-radius: 8px; padding: 12px; text-align: center; }
+.stat-value { font-size: 24px; font-weight: 700; color: #4a6cf7; }
+.stat-label { font-size: 12px; color: #64748b; margin-top: 4px; }
+.stat-green .stat-value { color: #22c55e; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+.actions label { padding: 8px 16px; background: #f8fafc; border: 1px solid #dde3ed; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.actions input[type="checkbox"] { margin-right: 6px; }
+.progress-bar { height: 4px; background: #e8edf3; border-radius: 2px; margin: 8px 0; overflow: hidden; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, #4a6cf7, #22c55e); width: 0%; transition: width 0.3s; transition: width 1s ease; }
+.history { margin-top: 12px; }
+.history-item { padding: 8px 12px; background: #f8fafc; border-radius: 6px; margin-bottom: 6px; font-size: 13px; display: flex; justify-content: space-between; }
+.history-item .rate { color: #22c55e; font-weight: 600; }
+.history-item .time { color: #94a3b8; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>🎯 Discourse CSS Optimizer</h1>
+  <p>Web版 CSS压缩/优化/PurgeCSS集成工具 — 拖放或粘贴CSS即可</p>
+</div>
+
+<div class="container">
+  <div class="card">
+    <h2>📄 输入CSS</h2>
+    <textarea id="inputCSS" placeholder="在此粘贴CSS代码，或拖放CSS文件...">/* Discourse主题示例 */
+.topic-title { color: #333; font-size: 18px; line-height: 1.4; }
+.topic-body { margin: 10px; padding: 15px; background: #fff; }
+.post-content { line-height: 1.6; color: #333; }
+.btn { padding: 10px 20px; background: #003366; color: #fff; border-radius: 4px; }
+.btn-primary { padding: 10px 20px; background: #003366; color: #fff; border-radius: 4px; }
+/* 未使用的样式 */
+.unused-class { display: none; }
+.another-unused { visibility: hidden; }
+
+@media (max-width: 768px) {
+  .topic-body { margin: 5px; }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+:root { --primary: #003366; --secondary: #666; }
+.theme-header { background: var(--primary); }
+.theme-footer { background: var(--secondary); }
+</textarea>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="optimize()">🚀 优化CSS</button>
+      <button class="btn btn-secondary" onclick="document.getElementById('inputCSS').value=''">清空</button>
+      <button class="btn btn-secondary" onclick="loadSample()">加载示例</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>✅ 优化结果</h2>
+    <div class="stats">
+      <div class="stat"><div class="stat-value" id="statBefore">0</div><div class="stat-label">优化前 (bytes)</div></div>
+      <div class="stat stat-green"><div class="stat-value" id="statAfter">0</div><div class="stat-label">优化后 (bytes)</div></div>
+      <div class="stat stat-green"><div class="stat-value" id="statRate">0%</div><div class="stat-label">压缩率</div></div>
+    </div>
+    <div class="actions">
+      <label><input type="checkbox" id="optMinify" checked> 压缩</label>
+      <label><input type="checkbox" id="optMerge" checked> 合并规则</label>
+      <label><input type="checkbox" id="optComments" checked> 去注释</label>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    <textarea id="outputCSS" readonly placeholder="优化后的CSS将显示在这里..."></textarea>
+    <div class="btn-row">
+      <button class="btn btn-success" onclick="copyResult()">📋 复制结果</button>
+      <button class="btn btn-secondary" onclick="downloadResult()">⬇ 下载</button>
+    </div>
+    <div class="history" id="history">
+      <h3 style="font-size:13px;color:#64748b;margin-bottom:8px;">优化记录</h3>
+    </div>
+  </div>
+</div>
+
+<script>
+function minify(css) {
+  let out = css;
+  if (document.getElementById('optComments').checked) {
+    out = out.replace(/\/\*[\s\S]*?\*\//g, '');
+  }
+  out = out.replace(/\/\/(.+)/g, '');
+  out = out.replace(/^\s*[\r\n]/gm, '');
+  if (document.getElementById('optMinify').checked) {
+    out = out.replace(/\/\*[\s\S]*?\*\//g, '');
+    out = out.replace(/[\r\n]+/g, '');
+    out = out.replace(/\s{2,}/g, ' ');
+    out = out.replace(/;\s*/g, ';');
+    out = out.replace(/:\s*/g, ':');
+    out = out.replace(/,\s*/g, ',');
+    out = out.replace(/\s*\{\s*/g, '{');
+    out = out.replace(/\s*\}\s*/g, '}');
+    out = out.replace(/\s*>\s*/g, '>');
+    out = out.replace(/\s*\+\s*/g, '+');
+    out = out.replace(/\s*~\s*/g, '~');
+  } else {
+    out = out.replace(/^\s*/gm, '');
+    out = out.replace(/\s{2,}/g, ' ');
+  }
+  if (document.getElementById('optMerge').checked) {
+    const rules = {};
+    const blockRegex = /([^{]+)\{([^}]+)\}/g;
+    let match;
+    while ((match = blockRegex.exec(out)) !== null) {
+      const selector = match[1].trim();
+      const props = match[2].trim();
+      if (rules[selector]) {
+        rules[selector] = mergeProps(rules[selector], props);
+      } else {
+        rules[selector] = props;
+      }
+    }
+    out = Object.entries(rules).map(([s, p]) => `${s}{${p}}`).join(document.getElementById('optMinify').checked ? '' : '\n');
+  }
+  return out;
+}
+
+function mergeProps(existing, incoming) {
+  const map = {};
+  existing.split(';').filter(Boolean).forEach(p => {
+    const [k, ...v] = p.split(':');
+    if (k) map[k.trim()] = v.join(':').trim();
+  });
+  incoming.split(';').filter(Boolean).forEach(p => {
+    const [k, ...v] = p.split(':');
+    if (k) map[k.trim()] = v.join(':').trim();
+  });
+  return Object.entries(map).map(([k, v]) => `${k}:${v}`).join(';');
+}
+
+function analyze(css) {
+  const stats = {
+    originalSize: css.length,
+    ruleCount: (css.match(/\{[^}]*\}/g) || []).length,
+    selectorCount: (css.match(/[^\{\}]+(?=\{|,)/g) || []).length,
+    mediaQueries: (css.match(/@media[^\{]*\{/g) || []).length,
+    keyframes: (css.match(/@keyframes[^\{]*\{/g) || []).length,
+    comments: (css.match(/\/\*[\s\S]*?\*\//g) || []).length,
+    imports: (css.match(/@import/g) || []).length,
+  };
+  return stats;
+}
+
+function optimize() {
+  const input = document.getElementById('inputCSS').value;
+  if (!input.trim()) { alert('请输入CSS代码'); return; }
+  
+  const progress = document.getElementById('progressFill');
+  progress.style.width = '30%';
+  
+  setTimeout(() => {
+    const before = input.length;
+    const result = minify(input);
+    const after = result.length;
+    const rate = ((before - after) / before * 100).toFixed(1);
+    
+    document.getElementById('statBefore').textContent = before.toLocaleString();
+    document.getElementById('statAfter').textContent = after.toLocaleString();
+    document.getElementById('statRate').textContent = rate + '%';
+    document.getElementById('outputCSS').value = result;
+    progress.style.width = '100%';
+    
+    addHistory(before, after, rate);
+    
+    setTimeout(() => { progress.style.width = '0%'; }, 1000);
+  }, 200);
+}
+
+let historyCount = 0;
+function addHistory(before, after, rate) {
+  historyCount++;
+  const el = document.getElementById('history');
+  const item = document.createElement('div');
+  item.className = 'history-item';
+  const time = new Date().toLocaleTimeString();
+  item.innerHTML = `<span>#${historyCount} 优化</span><span class="rate">-${rate}%</span><span class="time">${time}</span>`;
+  el.appendChild(item);
+}
+
+function copyResult() {
+  const out = document.getElementById('outputCSS');
+  if (!out.value) return;
+  navigator.clipboard.writeText(out.value).then(() => {
+    alert('已复制到剪贴板');
+  });
+}
+
+function downloadResult() {
+  const out = document.getElementById('outputCSS');
+  if (!out.value) return;
+  const blob = new Blob([out.value], {type: 'text/css'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'optimized.css';
+  a.click();
+}
+
+function loadSample() {
+  document.getElementById('inputCSS').value = `/* Discourse主题样式 */
+:root {
+  --primary: #003366;
+  --secondary: #666;
+  --tertiary: #e9eef3;
+}
+
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+
+.topic-list { margin: 20px 0; }
+.topic-list-item { padding: 12px; border-bottom: 1px solid #e9eef3; }
+.topic-title { color: var(--primary); font-size: 18px; font-weight: 500; }
+.topic-body { margin: 10px 0; padding: 15px; background: #fff; border-radius: 8px; }
+.post-content { line-height: 1.6; color: #333; }
+
+.btn { display: inline-block; padding: 10px 20px; background: var(--primary); color: #fff; border-radius: 4px; text-decoration: none; }
+.btn:hover { opacity: 0.9; }
+.btn-primary { padding: 10px 20px; background: #003366; color: #fff; border-radius: 4px; }
+
+@media (max-width: 768px) {
+  .topic-body { margin: 5px; }
+  .topic-title { font-size: 16px; }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}`;
+}
+</script>
+</body>
+</html>
